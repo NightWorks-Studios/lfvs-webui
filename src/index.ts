@@ -1,6 +1,7 @@
+import {} from '@cordisjs/plugin-database'
 import { Context, Service } from 'cordis'
 import {} from '@cordisjs/plugin-webui'
-import { LfvsVideo, LfvsUploader, LfvsVideoStat } from '../../lfvs-core/src/index'
+import { LfvsVideo, LfvsUploader, LfvsVideoStat } from 'lfvs-core'
 
 declare module '@cordisjs/plugin-webui' {
   interface Events {
@@ -21,7 +22,7 @@ export function apply(ctx: Context, config: any) {
     path: 'lfvs-webui',
     base: import.meta.url,
     dev: '../client/index.ts',
-    prod: '../dist/index.js' // stub for prod
+    prod: '../dist/manifest.json' // stub for prod
   })
 
   ctx.webui.addListener('lfvs/get-uploaders', async () => {

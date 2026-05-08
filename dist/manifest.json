@@ -1,0 +1,12 @@
+{
+  "client/index.ts": {
+    "file": "index-cj3ahjqi.js",
+    "name": "index",
+    "src": "client/index.ts",
+    "isEntry": true
+  },
+  "style.css": {
+    "file": "index-jtomubef.css",
+    "src": "style.css"
+  }
+}

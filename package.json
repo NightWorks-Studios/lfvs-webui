@@ -2,12 +2,7 @@
   "name": "lfvs-webui",
   "version": "1.0.0",
   "type": "module",
-  "main": "src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./client": "./client/index.ts",
-    "./package.json": "./package.json"
-  },
+  "main": "lib/index.js",
   "keywords": [
     "cordis-plugin"
   ],
@@ -17,6 +12,13 @@
   },
   "dependencies": {},
   "cordis": {
-    "public": ["client", "dist"]
+    "public": [
+      "client",
+      "dist"
+    ]
+  },
+  "typings": "lib/index.d.ts",
+  "devDependencies": {
+    "@cordisjs/client": "^0.6.0"
   }
 }
