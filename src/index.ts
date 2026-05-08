@@ -1,5 +1,5 @@
-import {} from '@cordisjs/plugin-database'
 import { Context, Service } from 'cordis'
+import {} from '@cordisjs/plugin-database'
 import {} from '@cordisjs/plugin-webui'
 import { LfvsVideo, LfvsUploader, LfvsVideoStat } from 'lfvs-core'
 
@@ -62,7 +62,7 @@ export function apply(ctx: Context, config: any) {
     if (res.status === 'not_found') throw new Error('视频不存在')
     if (res.status === 'error') throw new Error(`获取信息失败: ${res.message}`)
 
-    await ctx.database.create('lfvs_video', {
+    const videoToCreate = {
       videoId: data.videoId,
       platform: data.platform,
       uploaderId: data.uploaderId || 0,
@@ -70,11 +70,12 @@ export function apply(ctx: Context, config: any) {
       pic: res.data.info.pic,
       pubdate: res.data.info.pubdate,
       isSubscribed: true,
-      updateInterval: 60,
+      updateInterval: 300,
       nextUpdateAt: new Date(),
       currentView: res.data.stat.view || 0,
       status: 'active'
-    })
+    }
+    const created = await ctx.database.create('lfvs_video', videoToCreate)
   })
 
   ctx.webui.addListener('lfvs/delete-video', async (id) => {
