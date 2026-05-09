@@ -19,4 +19,4 @@ declare module '@cordisjs/plugin-webui' {
     }
 }
 export declare const inject: string[];
-export declare function apply(ctx: Context, config: any): void;
+export declare function apply(ctx: Context): void;
