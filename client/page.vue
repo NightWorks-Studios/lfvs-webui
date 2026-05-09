@@ -1,89 +1,194 @@
 <template>
-  <div class="lfvs-webui">
-    <h1>LFVS 测试面板</h1>
+  <k-layout>
+    <template #header>LFVS 管理面板</template>
 
-    <div class="card">
-      <h2>UP主管理 (Uploaders)</h2>
-      <div class="flex">
-        <input v-model="newUploader.uid" placeholder="输入 UP主 UID" />
-        <select v-model="newUploader.platform">
-          <option value="bilibili">Bilibili</option>
-          <option value="youtube">YouTube</option>
-        </select>
-        <button class="btn" @click="addUploader">添加 UP主</button>
+    <k-content>
+      <!-- Tabs -->
+      <div class="lfvs-tabs">
+        <button
+          class="lfvs-tab" :class="{ active: activeTab === 'uploaders' }"
+          @click="activeTab = 'uploaders'"
+        >
+          <span class="tab-icon">👤</span> UP 主管理
+          <span class="tab-badge" v-if="uploaders.length">{{ uploaders.length }}</span>
+        </button>
+        <button
+          class="lfvs-tab" :class="{ active: activeTab === 'videos' }"
+          @click="activeTab = 'videos'"
+        >
+          <span class="tab-icon">🎬</span> 视频管理
+          <span class="tab-badge" v-if="videos.length">{{ videos.length }}</span>
+        </button>
       </div>
-      <table class="table">
-        <thead><tr><th>ID</th><th>UID</th><th>名称</th><th>平台</th><th>操作</th></tr></thead>
-        <tbody>
-          <tr v-for="up in uploaders" :key="up.id">
-            <td>{{ up.id }}</td>
-            <td>{{ up.uid }}</td>
-            <td>{{ up.name }}</td>
-            <td>{{ up.platform }}</td>
-            <td><button class="btn danger" @click="deleteUploader(up.id)">删除</button></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
 
-    <div class="card">
-      <h2>视频管理 (Videos)</h2>
-      <div class="flex">
-        <input v-model="newVideo.videoId" placeholder="输入视频 ID" />
-        <input v-model="newVideo.uploaderId" placeholder="UP主内部ID (可选)" type="number" style="width: 140px;" />
-        <select v-model="newVideo.platform">
-          <option value="bilibili">Bilibili</option>
-          <option value="youtube">YouTube</option>
-        </select>
-        <button class="btn" @click="addVideo">录入视频</button>
-      </div>
-      <table class="table">
-        <thead><tr><th>封面</th><th>视频 ID</th><th>标题</th><th>播放量</th><th>平台</th><th>下次更新</th><th>操作</th></tr></thead>
-        <tbody>
-          <tr v-for="v in videos" :key="v.id">
-            <td><img :src="v.pic" class="pic" v-if="v.pic" /></td>
-            <td>{{ v.videoId }}</td>
-            <td>{{ v.title }}</td>
-            <td>{{ v.currentView }}</td>
-            <td>{{ v.platform }}</td>
-            <td>{{ new Date(v.nextUpdateAt).toLocaleString() }}</td>
-            <td>
-              <button class="btn" @click="showHistory(v.id)">历史</button>
-              <button class="btn danger" style="margin-left:5px;" @click="deleteVideo(v.id)">删除</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- History Modal -->
-    <div class="modal-overlay" v-if="historyModal.show" @click.self="historyModal.show = false">
-      <div class="modal">
-        <div class="modal-header">
-          <h2>视频历史数据 (ID: {{ historyModal.videoId }})</h2>
-          <button class="btn" @click="historyModal.show = false">关闭</button>
+      <!-- Uploaders Panel -->
+      <div v-show="activeTab === 'uploaders'" class="lfvs-panel">
+        <div class="lfvs-toolbar">
+          <el-input v-model="newUploader.uid" placeholder="输入 UP 主 UID" class="toolbar-input" clearable />
+          <el-select v-model="newUploader.platform" class="toolbar-select">
+            <el-option value="bilibili" label="Bilibili" />
+            <el-option value="youtube" label="YouTube" />
+          </el-select>
+          <el-button type="primary" @click="addUploader" :loading="uploaderLoading">
+            <span v-if="!uploaderLoading">+ 添加 UP 主</span>
+          </el-button>
+          <el-button @click="refreshData" :icon="RefreshIcon" circle title="刷新" />
         </div>
-        <table class="table">
-          <thead><tr><th>时间</th><th>播放</th><th>点赞</th><th>投币</th><th>弹幕</th><th>收藏</th></tr></thead>
-          <tbody>
-            <tr v-for="row in historyModal.data" :key="row.id">
-              <td>{{ new Date(row.timestamp).toLocaleString() }}</td>
-              <td>{{ row.view }}</td>
-              <td>{{ row.like }}</td>
-              <td>{{ row.coin }}</td>
-              <td>{{ row.danmaku }}</td>
-              <td>{{ row.favorite }}</td>
-            </tr>
-          </tbody>
-        </table>
+
+        <div class="lfvs-empty" v-if="uploaders.length === 0 && !loading">
+          <p>📭 暂无订阅的 UP 主</p>
+          <p class="sub">在上方添加 UP 主 UID 开始追踪</p>
+        </div>
+
+        <el-table
+          v-else
+          :data="pagedUploaders"
+          stripe
+          style="width: 100%"
+          :header-cell-style="{ background: 'var(--k-side-bg)', fontWeight: 600 }"
+        >
+          <el-table-column prop="id" label="ID" width="70" />
+          <el-table-column prop="uid" label="UID" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="platform" label="平台" width="100">
+            <template #default="{ row }">
+              <span class="platform-tag" :class="row.platform">{{ row.platform }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="90" fixed="right">
+            <template #default="{ row }">
+              <el-button type="danger" size="small" text @click="deleteUploader(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="lfvs-pagination" v-if="uploaders.length > uploaderPageSize">
+          <el-pagination
+            v-model:current-page="uploaderPage"
+            :page-size="uploaderPageSize"
+            :total="uploaders.length"
+            layout="prev, pager, next, total"
+            small
+          />
+        </div>
       </div>
-    </div>
-  </div>
+
+      <!-- Videos Panel -->
+      <div v-show="activeTab === 'videos'" class="lfvs-panel">
+        <div class="lfvs-toolbar">
+          <el-input v-model="newVideo.videoId" placeholder="输入视频 ID (BV号/YouTube ID)" class="toolbar-input" clearable />
+          <el-input v-model="newVideo.uploaderId" placeholder="UP主内部ID (可选)" class="toolbar-input-sm" type="number" />
+          <el-select v-model="newVideo.platform" class="toolbar-select">
+            <el-option value="bilibili" label="Bilibili" />
+            <el-option value="youtube" label="YouTube" />
+          </el-select>
+          <el-button type="primary" @click="addVideo" :loading="videoLoading">
+            <span v-if="!videoLoading">+ 录入视频</span>
+          </el-button>
+          <el-button @click="refreshData" :icon="RefreshIcon" circle title="刷新" />
+        </div>
+
+        <div class="lfvs-empty" v-if="videos.length === 0 && !loading">
+          <p>📭 暂无追踪的视频</p>
+          <p class="sub">在上方添加视频 ID 或通过 UP 主自动发现</p>
+        </div>
+
+        <el-table
+          v-else
+          :data="pagedVideos"
+          stripe
+          style="width: 100%"
+          :header-cell-style="{ background: 'var(--k-side-bg)', fontWeight: 600 }"
+        >
+          <el-table-column label="封面" width="100">
+            <template #default="{ row }">
+              <img v-if="row.pic" :src="row.pic" class="video-thumb" />
+              <span v-else class="no-pic">无封面</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="videoId" label="视频 ID" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
+          <el-table-column label="播放量" width="110">
+            <template #default="{ row }">
+              {{ formatNumber(row.currentView) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="平台" width="100">
+            <template #default="{ row }">
+              <span class="platform-tag" :class="row.platform">{{ row.platform }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="下次更新" width="170">
+            <template #default="{ row }">
+              {{ formatTime(row.nextUpdateAt) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="130" fixed="right">
+            <template #default="{ row }">
+              <el-button size="small" text @click="showHistory(row)">📊 历史</el-button>
+              <el-button type="danger" size="small" text @click="deleteVideo(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="lfvs-pagination" v-if="videos.length > videoPageSize">
+          <el-pagination
+            v-model:current-page="videoPage"
+            :page-size="videoPageSize"
+            :total="videos.length"
+            layout="prev, pager, next, total"
+            small
+          />
+        </div>
+      </div>
+
+      <!-- History Dialog -->
+      <el-dialog
+        v-model="historyModal.show"
+        :title="`📊 数据历史 — ${historyModal.title}`"
+        width="750px"
+        destroy-on-close
+      >
+        <el-table :data="historyModal.data" stripe max-height="400" size="small">
+          <el-table-column label="时间" width="170">
+            <template #default="{ row }">{{ formatTime(row.timestamp) }}</template>
+          </el-table-column>
+          <el-table-column prop="view" label="播放" width="100">
+            <template #default="{ row }">{{ formatNumber(row.view) }}</template>
+          </el-table-column>
+          <el-table-column prop="like" label="点赞" width="90">
+            <template #default="{ row }">{{ formatNumber(row.like) }}</template>
+          </el-table-column>
+          <el-table-column prop="coin" label="投币" width="90">
+            <template #default="{ row }">{{ formatNumber(row.coin) }}</template>
+          </el-table-column>
+          <el-table-column prop="danmaku" label="弹幕" width="90">
+            <template #default="{ row }">{{ formatNumber(row.danmaku) }}</template>
+          </el-table-column>
+          <el-table-column prop="favorite" label="收藏" width="90">
+            <template #default="{ row }">{{ formatNumber(row.favorite) }}</template>
+          </el-table-column>
+        </el-table>
+      </el-dialog>
+    </k-content>
+  </k-layout>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, h } from 'vue'
 import { send } from '@cordisjs/client'
+
+// Refresh icon as render function (avoid import issues)
+const RefreshIcon = {
+  render: () => h('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 1024 1024', width: '1em', height: '1em' }, [
+    h('path', { fill: 'currentColor', d: 'M771.776 794.88A384 384 0 0 1 128 512h64a320 320 0 0 0 555.712 216.448H654.72a32 32 0 1 1 0-64h149.056a32 32 0 0 1 32 32v148.928a32 32 0 1 1-64 0v-50.56zM276.288 229.12A384 384 0 0 1 896 512h-64a320 320 0 0 0-555.776-216.384H369.28a32 32 0 0 1 0 64H220.16a32 32 0 0 1-32-32V178.688a32 32 0 0 1 64 0v50.432z' })
+  ])
+}
+
+const activeTab = ref<'uploaders' | 'videos'>('uploaders')
+const loading = ref(false)
+const uploaderLoading = ref(false)
+const videoLoading = ref(false)
 
 const uploaders = ref<any[]>([])
 const videos = ref<any[]>([])
@@ -91,48 +196,96 @@ const videos = ref<any[]>([])
 const newUploader = ref({ uid: '', platform: 'bilibili' })
 const newVideo = ref({ videoId: '', platform: 'bilibili', uploaderId: '' })
 
-const historyModal = ref({ show: false, videoId: null as number | null, data: [] as any[] })
+const historyModal = ref({ show: false, title: '', data: [] as any[] })
+
+// Pagination
+const uploaderPage = ref(1)
+const uploaderPageSize = 20
+const videoPage = ref(1)
+const videoPageSize = 20
+
+const pagedUploaders = computed(() => {
+  const start = (uploaderPage.value - 1) * uploaderPageSize
+  return uploaders.value.slice(start, start + uploaderPageSize)
+})
+
+const pagedVideos = computed(() => {
+  const start = (videoPage.value - 1) * videoPageSize
+  return videos.value.slice(start, start + videoPageSize)
+})
+
+const formatNumber = (n: number) => {
+  if (n == null) return '-'
+  return n.toLocaleString()
+}
+
+const formatTime = (t: any) => {
+  if (!t) return '-'
+  return new Date(t).toLocaleString()
+}
 
 const refreshData = async () => {
-  uploaders.value = await send('lfvs/get-uploaders')
-  videos.value = await send('lfvs/get-videos')
+  loading.value = true
+  try {
+    uploaders.value = await send('lfvs/get-uploaders')
+    videos.value = await send('lfvs/get-videos')
+  } finally {
+    loading.value = false
+  }
 }
 
 const addUploader = async () => {
   if (!newUploader.value.uid) return
-  await send('lfvs/add-uploader', { ...newUploader.value })
-  newUploader.value.uid = ''
-  await refreshData()
+  uploaderLoading.value = true
+  try {
+    await send('lfvs/add-uploader', { ...newUploader.value })
+    newUploader.value.uid = ''
+    await refreshData()
+  } catch (e: any) {
+    // ElMessage is globally available via Element Plus
+    ;(window as any).ElMessage?.error?.(e.message || '添加失败')
+  } finally {
+    uploaderLoading.value = false
+  }
 }
 
 const deleteUploader = async (id: number) => {
-  if (confirm('确认删除此UP主？')) {
+  try {
+    await (window as any).ElMessageBox?.confirm?.('确认删除此 UP 主？', '确认', { type: 'warning' })
     await send('lfvs/delete-uploader', id)
     await refreshData()
-  }
+  } catch {}
 }
 
 const addVideo = async () => {
   if (!newVideo.value.videoId) return
-  await send('lfvs/add-video', {
-    videoId: newVideo.value.videoId,
-    platform: newVideo.value.platform,
-    uploaderId: newVideo.value.uploaderId ? parseInt(newVideo.value.uploaderId) : 0
-  })
-  newVideo.value.videoId = ''
-  await refreshData()
-}
-
-const deleteVideo = async (id: number) => {
-  if (confirm('确认删除此视频？相关的历史记录也会被删除')) {
-    await send('lfvs/delete-video', id)
+  videoLoading.value = true
+  try {
+    await send('lfvs/add-video', {
+      videoId: newVideo.value.videoId,
+      platform: newVideo.value.platform,
+      uploaderId: newVideo.value.uploaderId ? parseInt(newVideo.value.uploaderId) : 0
+    })
+    newVideo.value.videoId = ''
     await refreshData()
+  } catch (e: any) {
+    ;(window as any).ElMessage?.error?.(e.message || '添加失败')
+  } finally {
+    videoLoading.value = false
   }
 }
 
-const showHistory = async (id: number) => {
-  historyModal.value.videoId = id
-  historyModal.value.data = await send('lfvs/get-history', id.toString())
+const deleteVideo = async (id: number) => {
+  try {
+    await (window as any).ElMessageBox?.confirm?.('确认删除此视频？相关的历史记录也会一并删除。', '确认', { type: 'warning' })
+    await send('lfvs/delete-video', id)
+    await refreshData()
+  } catch {}
+}
+
+const showHistory = async (video: any) => {
+  historyModal.value.title = video.title || video.videoId
+  historyModal.value.data = await send('lfvs/get-history', video.videoId)
   historyModal.value.show = true
 }
 
@@ -142,89 +295,152 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.lfvs-webui {
-  padding: 2rem;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-.card {
-  background: var(--bg);
-  border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 20px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-.flex {
+/* Tabs */
+.lfvs-tabs {
   display: flex;
-  gap: 10px;
+  gap: 4px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid var(--k-color-divider, rgba(127,127,127,.15));
+  padding-bottom: 0;
+}
+
+.lfvs-tab {
+  display: flex;
   align-items: center;
-  margin-bottom: 15px;
-}
-input, select {
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  color: var(--fg);
-}
-.btn {
-  padding: 8px 12px;
-  background: var(--primary);
-  color: white;
+  gap: 6px;
+  padding: 10px 20px;
+  background: none;
   border: none;
-  border-radius: 4px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  color: var(--k-color-text-light, #999);
+  font-size: 14px;
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: all 0.25s;
 }
-.btn:hover {
-  opacity: 0.8;
+
+.lfvs-tab:hover {
+  color: var(--k-color-primary, #409eff);
 }
-.btn.danger {
-  background: var(--error);
+
+.lfvs-tab.active {
+  color: var(--k-color-primary, #409eff);
+  border-bottom-color: var(--k-color-primary, #409eff);
+  font-weight: 600;
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
+
+.tab-icon {
+  font-size: 16px;
 }
-.table th, .table td {
-  text-align: left;
-  padding: 12px;
-  border-bottom: 1px solid var(--border);
+
+.tab-badge {
+  background: var(--k-color-primary, #409eff);
+  color: #fff;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-weight: 600;
+  min-width: 18px;
+  text-align: center;
 }
-.table th {
-  background: var(--bg-hover);
+
+/* Toolbar */
+.lfvs-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
 }
-.pic {
+
+.toolbar-input {
+  width: 240px;
+}
+
+.toolbar-input-sm {
+  width: 150px;
+}
+
+.toolbar-select {
+  width: 120px;
+}
+
+/* Panel */
+.lfvs-panel {
+  animation: lfvs-fade-in 0.2s ease;
+}
+
+@keyframes lfvs-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Empty state */
+.lfvs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: var(--k-color-text-light, #999);
+}
+
+.lfvs-empty p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.lfvs-empty .sub {
+  font-size: 13px;
+  margin-top: 6px;
+  opacity: 0.7;
+}
+
+/* Platform tags */
+.platform-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.platform-tag.bilibili {
+  background: rgba(251, 114, 153, 0.15);
+  color: #fb7299;
+}
+
+.platform-tag.youtube {
+  background: rgba(255, 0, 0, 0.1);
+  color: #ff4444;
+}
+
+/* Video thumbnail */
+.video-thumb {
   width: 80px;
   height: 50px;
   object-fit: cover;
   border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0,0,0,0.5);
+
+.no-pic {
+  display: inline-block;
+  width: 80px;
+  height: 50px;
+  line-height: 50px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--k-color-text-light, #999);
+  background: var(--k-side-bg, rgba(127,127,127,.08));
+  border-radius: 4px;
+}
+
+/* Pagination */
+.lfvs-pagination {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 100;
-}
-.modal {
-  background: var(--bg);
-  padding: 20px;
-  border-radius: 8px;
-  width: 80%;
-  max-width: 800px;
-  max-height: 80vh;
-  overflow-y: auto;
-}
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
+  justify-content: flex-end;
+  padding: 16px 0 4px;
 }
 </style>
