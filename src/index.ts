@@ -83,7 +83,9 @@ export function apply(ctx: Context, config: any) {
   })
 
   ctx.webui.addListener('lfvs/get-history', async (videoId) => {
-    return await ctx.database.get('lfvs_video_stat', { videoId: videoId as any }, {
+    const videos = await ctx.database.get('lfvs_video', { videoId: videoId as string }, ['id'])
+    if (videos.length === 0) return []
+    return await ctx.database.get('lfvs_video_stat', { videoId: videos[0].id }, {
       sort: { timestamp: 'desc' },
       limit: 100
     })
