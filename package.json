@@ -7,8 +7,8 @@
     "cordis-plugin"
   ],
   "peerDependencies": {
-    "cordis": "^4.0.0-rc.4",
-    "@cordisjs/plugin-webui": "^0.6.3"
+    "cordis": "^4.0.0-rc.6",
+    "@cordisjs/plugin-webui": "^0.8.2"
   },
   "dependencies": {},
   "cordis": {
@@ -19,6 +19,6 @@
   },
   "typings": "lib/index.d.ts",
   "devDependencies": {
-    "@cordisjs/client": "^0.6.0"
+    "@cordisjs/client": "^0.8.2"
   }
 }
