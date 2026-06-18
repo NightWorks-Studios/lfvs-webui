@@ -587,7 +587,7 @@ const toggleVideoSub = async (row: any) => {
 
 const showHistory = async (video: any) => {
   historyModal.value.title = video.title || video.videoId
-  historyModal.value.data = await rpc.value?.['lfvs/get-history']?.(video.videoId)
+  historyModal.value.data = await rpc.value?.['lfvs/get-history']?.({ videoId: video.videoId, platform: video.platform })
   historyModal.value.show = true
 }
 

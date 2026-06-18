@@ -245,14 +245,22 @@ export function apply(ctx: Context) {
 
     // ── 历史数据 ──
 
-    'lfvs/get-history': async (videoId: string) => {
-      if (typeof videoId !== 'string' || !videoId.trim()) {
+    'lfvs/get-history': async (query: { videoId: string, platform: string }) => {
+      if (!query || typeof query !== 'object') {
+        throw new Error('请求参数格式错误')
+      }
+      if (typeof query.videoId !== 'string' || !query.videoId.trim()) {
         throw new Error('参数 videoId 必须为非空字符串')
       }
-      const sanitizedVideoId = videoId.trim()
+      if (typeof query.platform !== 'string' || !SUPPORTED_PLATFORMS.includes(query.platform)) {
+        throw new Error(`参数 platform 必须为以下之一: ${SUPPORTED_PLATFORMS.join(', ')}`)
+      }
+
+      const sanitizedVideoId = query.videoId.trim()
+      const platform = query.platform
 
       const videos = await dbTimed('get-history:find-video', () =>
-        ctx.database.get('lfvs_video', { videoId: sanitizedVideoId }, ['id'])
+        ctx.database.get('lfvs_video', { videoId: sanitizedVideoId, platform }, ['id'])
       )
       if (videos.length === 0) return []
       return await dbTimed('get-history:stats', () =>
